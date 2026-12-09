@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Amharic Lyric Stylizer (1st & 6th Fidel Kept)</title>
+  <title>Amharic Lyric Stylizer (1st &amp; 6th Fidel Order)</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -25,7 +25,7 @@
     }
     .container {
       width: 100%;
-      max-width: 720px;
+      max-width: 740px;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -34,16 +34,19 @@
     h1 { margin-top: 0; font-size: 1.4rem; }
     p { color: var(--muted); font-size: 0.95rem; margin-bottom: 1.25rem; }
     label { display: block; font-weight: 600; margin-bottom: 0.4rem; font-size: 0.9rem; }
-    textarea {
+    textarea, input[type="text"] {
       width: 100%;
-      min-height: 130px;
       background: var(--bg);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 0.75rem;
-      font-size: 1.1rem;
-      line-height: 1.6;
+      padding: 0.7rem;
+      font-size: 1rem;
+    }
+    textarea {
+      min-height: 120px;
+      font-size: 1.15rem;
+      line-height: 1.65;
       resize: vertical;
     }
     .controls {
@@ -54,7 +57,8 @@
       justify-content: space-between;
       margin: 1rem 0;
     }
-    .radio-group { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.9rem; }
+    .options-group { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; font-size: 0.9rem; }
+    .inline-input { width: 95px !important; display: inline-block !important; padding: 0.35rem 0.5rem !important; }
     button {
       background: var(--accent);
       color: #0f172a;
@@ -69,10 +73,10 @@
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 0.9rem;
-      min-height: 130px;
-      font-size: 1.15rem;
-      line-height: 1.7;
+      padding: 0.95rem;
+      min-height: 110px;
+      font-size: 1.2rem;
+      line-height: 1.75;
       white-space: pre-wrap;
       word-break: break-word;
     }
@@ -81,16 +85,15 @@
 <body>
   <div class="container">
     <h1>Amharic Lyric Stylizer</h1>
-    <p>Keeps the <strong>1st</strong> and <strong>6th</strong> Amharic character (fidel) intact and converts the rest to Latin.</p>
+    <p>Keeps <strong>1st</strong> (e.g. ለ) and <strong>6th</strong> (e.g. ል) fidel orders in Amharic; converts the other orders to Latin.</p>
 
     <label for="inputText">Amharic Lyrics</label>
-    <textarea id="inputText" placeholder="Paste Amharic lyrics here...">አመልክሃለሁ</textarea>
+    <textarea id="inputText" placeholder="Paste Amharic lyrics here...">ሥምህ ጋሻዬና ከለላዬ</textarea>
 
     <div class="controls">
-      <div class="radio-group">
-        <label><input type="radio" name="mode" value="word" checked /> Per word</label>
-        <label><input type="radio" name="mode" value="line" /> Per line</label>
-        <label><input type="checkbox" id="keepLastIfShort" /> Keep last character if word has fewer than 6 letters</label>
+      <div class="options-group">
+        <label style="margin:0;">Keep orders: <input id="keepOrdersInput" type="text" class="inline-input" value="1, 6" /></label>
+        <label><input type="checkbox" id="keepAmharicFirstVowel" checked /> Keep 1st-order አ/ዐ as a/e</label>
       </div>
       <button id="copyBtn" type="button">Copy Output</button>
     </div>
@@ -100,114 +103,107 @@
   </div>
 
   <script>
-    const CONSONANTS = {
-      "ሀ": "h",  "ለ": "l",  "ሐ": "h",  "መ": "m",  "ሠ": "s",  "ረ": "r",  "ሰ": "s",  "ሸ": "sh",
-      "ቀ": "q",  "በ": "b",  "ቨ": "v",  "ተ": "t",  "ቸ": "ch", "ኀ": "h",  "ነ": "n",  "ኘ": "gn",
-      "አ": "",   "ከ": "k",  "ኸ": "h",  "ወ": "w",  "ዐ": "",   "ዘ": "z",  "ዠ": "zh", "የ": "y",
-      "ደ": "d",  "ጀ": "j",  "ገ": "g",  "ጠ": "t",  "ጨ": "ch", "ጰ": "p",  "ጸ": "ts", "ፀ": "ts",
-      "ፈ": "f",  "ፐ": "p"
-    };
+    // Standard 7-fidel rows: [1st, 2nd, 3rd, 4th, 5th, 6th, 7th]
+    // Each row maps to a consonant stem and 1st-order/6th-order Latin forms.
+    const FIDEL_ROWS = [
+      { base: "ሀ", stem: "h",  firstLatin: "ha", sixthLatin: "h",  vowels: ["a", "u", "i", "a", "e", "", "o"] },
+      { base: "ለ", stem: "l",  firstLatin: "le", sixthLatin: "l",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ሐ", stem: "h",  firstLatin: "ha", sixthLatin: "h",  vowels: ["a", "u", "i", "a", "e", "", "o"] },
+      { base: "መ", stem: "m",  firstLatin: "me", sixthLatin: "m",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ሠ", stem: "s",  firstLatin: "se", sixthLatin: "s",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ረ", stem: "r",  firstLatin: "re", sixthLatin: "r",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ሰ", stem: "s",  firstLatin: "se", sixthLatin: "s",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ሸ", stem: "sh", firstLatin: "she",sixthLatin: "sh", vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ቀ", stem: "q",  firstLatin: "qe", sixthLatin: "q",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "በ", stem: "b",  firstLatin: "be", sixthLatin: "b",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ቨ", stem: "v",  firstLatin: "ve", sixthLatin: "v",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ተ", stem: "t",  firstLatin: "te", sixthLatin: "t",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ቸ", stem: "ch", firstLatin: "che",sixthLatin: "ch", vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ኀ", stem: "h",  firstLatin: "ha", sixthLatin: "h",  vowels: ["a", "u", "i", "a", "e", "", "o"] },
+      { base: "ነ", stem: "n",  firstLatin: "ne", sixthLatin: "n",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ኘ", stem: "gn", firstLatin: "gne",sixthLatin: "gn", vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "አ", stem: "",   firstLatin: "a",  sixthLatin: "e",  vowels: ["a", "u", "i", "a", "e", "e", "o"] },
+      { base: "ከ", stem: "k",  firstLatin: "ke", sixthLatin: "k",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ኸ", stem: "h",  firstLatin: "he", sixthLatin: "h",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ወ", stem: "w",  firstLatin: "we", sixthLatin: "w",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ዐ", stem: "",   firstLatin: "a",  sixthLatin: "e",  vowels: ["a", "u", "i", "a", "e", "e", "o"] },
+      { base: "ዘ", stem: "z",  firstLatin: "ze", sixthLatin: "z",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ዠ", stem: "zh", firstLatin: "zhe",sixthLatin: "zh", vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "የ", stem: "y",  firstLatin: "ye", sixthLatin: "y",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ደ", stem: "d",  firstLatin: "de", sixthLatin: "d",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ጀ", stem: "j",  firstLatin: "je", sixthLatin: "j",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ገ", stem: "g",  firstLatin: "ge", sixthLatin: "g",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ጠ", stem: "t",  firstLatin: "te", sixthLatin: "t",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ጨ", stem: "ch", firstLatin: "che",sixthLatin: "ch", vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ጰ", stem: "p",  firstLatin: "pe", sixthLatin: "p",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ጸ", stem: "ts", firstLatin: "tse",sixthLatin: "ts", vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ፀ", stem: "ts", firstLatin: "tse",sixthLatin: "ts", vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ፈ", stem: "f",  firstLatin: "fe", sixthLatin: "f",  vowels: ["e", "u", "i", "a", "e", "", "o"] },
+      { base: "ፐ", stem: "p",  firstLatin: "pe", sixthLatin: "p",  vowels: ["e", "u", "i", "a", "e", "", "o"] }
+    ];
 
-    // Exact overrides for syllables where French/Ethiopian spelling helps
-    const CUSTOM_MAP = {
-      "ኘ": "gne",
-      "ኙ": "gnu",
-      "ኚ": "gni",
-      "ኛ": "gna",
-      "ኜ": "gnie",
-      "ኝ": "gn",
-      "ኞ": "gno",
-      "ኟ": "gnwa"
-    };
-
-    // Vowel orders 0..6 in Ge'ez order: ä/e, u, i, a, e/ie, (6th/sädis), o
-    const VOWELS = ["e", "u", "i", "a", "ie", "", "o"];
-
-    // 0-based syllable indices: 0 = 1st letter, 5 = 6th letter
-    const KEEP_INDICES = new Set([0, 5]);
-
-    function isEthiopicSyllable(ch) {
-      const code = ch.codePointAt(0);
-      return (code >= 0x1200 && code <= 0x135A) || (code >= 0x2D80 && code <= 0x2DDF);
-    }
-
-    function transliterateChar(ch) {
-      if (CUSTOM_MAP[ch]) return CUSTOM_MAP[ch];
-
-      const code = ch.codePointAt(0);
-      if (code >= 0x1200 && code <= 0x1357) {
-        const baseOffset = Math.floor((code - 0x1200) / 8);
-        const order = (code - 0x1200) % 8;
-        const baseChar = String.fromCodePoint(0x1200 + baseOffset * 8);
-        const cons = CONSONANTS[baseChar] ?? ch;
-
-        if (order < VOWELS.length) {
-          const vowel = VOWELS[order];
-          if (cons === "") return vowel || "a";
-          if (order === 0 && (baseChar === "ሀ" || baseChar === "ሐ" || baseChar === "ኀ")) {
-            return "ha";
-          }
-          return `${cons}${vowel}`;
-        }
-        return cons;
+    // Build lookup map: character -> { order (1..7), row }
+    const FIDEL_LOOKUP = new Map();
+    FIDEL_ROWS.forEach((row, rowIdx) => {
+      const startCode = 0x1200 + rowIdx * 8;
+      // Orders 1..7 occupy offsets 0..6 in each 8-codepoint block
+      for (let offset = 0; offset < 7; offset++) {
+        const ch = String.fromCodePoint(startCode + offset);
+        FIDEL_LOOKUP.set(ch, { order: offset + 1, row });
       }
-      return ch;
-    }
+    });
 
-    function transformToken(token, keepLastIfShort) {
-      const chars = [...token];
-      const syllablePositions = [];
-      chars.forEach((ch, i) => {
-        if (isEthiopicSyllable(ch)) syllablePositions.push(i);
+    function parseKeepOrders() {
+      const raw = document.getElementById("keepOrdersInput").value;
+      const orders = new Set();
+      raw.split(",").forEach(part => {
+        const n = parseInt(part.trim(), 10);
+        if (n >= 1 && n <= 7) orders.add(n);
       });
-
-      const keepPositions = new Set();
-      syllablePositions.forEach((charIndex, sylIdx) => {
-        if (KEEP_INDICES.has(sylIdx)) {
-          keepPositions.add(charIndex);
-        }
-      });
-
-      if (keepLastIfShort && syllablePositions.length > 0 && syllablePositions.length < 6) {
-        keepPositions.add(syllablePositions[syllablePositions.length - 1]);
-      }
-
-      return chars
-        .map((ch, idx) => {
-          if (!isEthiopicSyllable(ch)) return ch;
-          return keepPositions.has(idx) ? ch : transliterateChar(ch);
-        })
-        .join("");
+      return orders;
     }
 
-    function transformLine(line, perWord, keepLastIfShort) {
-      if (perWord) {
-        return line
-          .split(/(\s+|፡)/)
-          .map(part => (/^(\s+|፡)$/.test(part) ? part : transformToken(part, keepLastIfShort)))
-          .join("");
+    function transliterateFidel(ch, entry) {
+      const { order, row } = entry;
+      const vowel = row.vowels[order - 1] ?? "";
+      if (row.stem === "") {
+        return vowel || "a";
       }
-      return transformToken(line, false);
+      return `${row.stem}${vowel}`;
+    }
+
+    function transformText(text, keepOrders, keepAmharicFirstVowel) {
+      let out = "";
+      for (const ch of text) {
+        const entry = FIDEL_LOOKUP.get(ch);
+        if (!entry) {
+          out += ch;
+          continue;
+        }
+
+        const isVowelCarrier = entry.row.stem === "";
+        const shouldKeepAmharic =
+          keepOrders.has(entry.order) && (!isVowelCarrier || keepAmharicFirstVowel);
+
+        out += shouldKeepAmharic ? ch : transliterateFidel(ch, entry);
+      }
+      return out;
     }
 
     function updateOutput() {
       const text = document.getElementById("inputText").value;
-      const mode = document.querySelector('input[name="mode"]:checked').value;
-      const keepLastIfShort = document.getElementById("keepLastIfShort").checked;
-      const perWord = mode === "word";
-
-      const converted = text
-        .split("\n")
-        .map(line => transformLine(line, perWord, keepLastIfShort))
-        .join("\n");
-
-      document.getElementById("outputText").textContent = converted;
+      const keepOrders = parseKeepOrders();
+      const keepAmharicFirstVowel = document.getElementById("keepAmharicFirstVowel").checked;
+      document.getElementById("outputText").textContent = transformText(
+        text,
+        keepOrders,
+        keepAmharicFirstVowel
+      );
     }
 
     document.getElementById("inputText").addEventListener("input", updateOutput);
-    document.querySelectorAll('input[name="mode"], #keepLastIfShort').forEach(el =>
-      el.addEventListener("change", updateOutput)
-    );
+    document.getElementById("keepOrdersInput").addEventListener("input", updateOutput);
+    document.getElementById("keepAmharicFirstVowel").addEventListener("change", updateOutput);
 
     document.getElementById("copyBtn").addEventListener("click", async () => {
       const output = document.getElementById("outputText").textContent;

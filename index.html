@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amharic Lyric Stylizer (1st & 6th Fidel Kept)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+    .container {
+      width: 100%;
+      max-width: 720px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+    h1 { margin-top: 0; font-size: 1.4rem; }
+    p { color: var(--muted); font-size: 0.95rem; margin-bottom: 1.25rem; }
+    label { display: block; font-weight: 600; margin-bottom: 0.4rem; font-size: 0.9rem; }
+    textarea {
+      width: 100%;
+      min-height: 130px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+      font-size: 1.1rem;
+      line-height: 1.6;
+      resize: vertical;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: center;
+      justify-content: space-between;
+      margin: 1rem 0;
+    }
+    .radio-group { display: flex; gap: 1rem; font-size: 0.9rem; }
+    button {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      padding: 0.55rem 1rem;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.9; }
+    .output-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem;
+      min-height: 130px;
+      font-size: 1.15rem;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Amharic Lyric Stylizer</h1>
+    <p>Keeps the <strong>1st</strong> and <strong>6th</strong> Amharic character (fidel) intact and converts the rest to Latin.</p>
+
+    <label for="inputText">Amharic Lyrics</label>
+    <textarea id="inputText" placeholder="Paste Amharic lyrics here...">አመልክሃለሁ</textarea>
+
+    <div class="controls">
+      <div class="radio-group">
+        <label><input type="radio" name="mode" value="word" checked /> Per word</label>
+        <label><input type="radio" name="mode" value="line" /> Per line</label>
+      </div>
+      <button id="copyBtn" type="button">Copy Output</button>
+    </div>
+
+    <label>Converted Output</label>
+    <div id="outputText" class="output-box"></div>
+  </div>
+
+  <script>
+    const CONSONANTS = {
+      "ሀ": "h", "ለ": "l", "ሐ": "h", "መ": "m", "ሠ": "s", "ረ": "r", "ሰ": "s", "ሸ": "sh",
+      "ቀ": "q", "በ": "b", "ቨ": "v", "ተ": "t", "ቸ": "ch", "ኀ": "h", "ነ": "n", "ኘ": "ny",
+      "አ": "",  "ከ": "k", "ኸ": "h", "ወ": "w", "ዐ": "",  "ዘ": "z", "ዠ": "zh", "የ": "y",
+      "ደ": "d", "ጀ": "j", "ገ": "g", "ጠ": "t", "ጨ": "ch", "ጰ": "p", "ጸ": "ts", "ፀ": "ts",
+      "ፈ": "f", "ፐ": "p"
+    };
+
+    // Standard Ge'ez vowel orders (0..6): ä, u, i, a, e, (6th/sädis), o
+    const VOWELS = ["e", "u", "i", "a", "ie", "", "o"];
+
+    // 0-based indices: 0 = 1st letter, 5 = 6th letter
+    const KEEP_INDICES = new Set([0, 5]);
+
+    function isEthiopicSyllable(ch) {
+      const code = ch.codePointAt(0);
+      // Exclude punctuation block (0x1360 - 0x137F) so ፡ and ። don't shift letter counts
+      return (code >= 0x1200 && code <= 0x135A) || (code >= 0x2D80 && code <= 0x2DDF);
+    }
+
+    function transliterateChar(ch) {
+      const code = ch.codePointAt(0);
+      if (code >= 0x1200 && code <= 0x1357) {
+        const baseOffset = Math.floor((code - 0x1200) / 8);
+        const order = (code - 0x1200) % 8;
+        const baseChar = String.fromCodePoint(0x1200 + baseOffset * 8);
+        const cons = CONSONANTS[baseChar] ?? ch;
+
+        if (order < VOWELS.length) {
+          const vowel = VOWELS[order];
+          if (cons === "") return vowel || "a";
+          // First-order ሀ/ሐ/ኀ/አ is pronounced "ha" / "a" rather than "he"
+          if (order === 0 && (baseChar === "ሀ" || baseChar === "ሐ" || baseChar === "ኀ")) {
+            return "ha";
+          }
+          return `${cons}${vowel}`;
+        }
+        return cons;
+      }
+      return ch;
+    }
+
+    function transformLine(line, perWord) {
+      let idx = 0;
+      let out = "";
+
+      for (const ch of line) {
+        // Reset counter on spaces or Ethiopic word-space (፡) when in per-word mode
+        if (perWord && (/\s/.test(ch) || ch === "፡")) {
+          idx = 0;
+          out += ch;
+          continue;
+        }
+
+        if (isEthiopicSyllable(ch)) {
+          out += KEEP_INDICES.has(idx) ? ch : transliterateChar(ch);
+          idx++;
+        } else {
+          out += ch;
+        }
+      }
+      return out;
+    }
+
+    function updateOutput() {
+      const text = document.getElementById("inputText").value;
+      const mode = document.querySelector('input[name="mode"]:checked').value;
+      const perWord = mode === "word";
+
+      const converted = text
+        .split("\n")
+        .map(line => transformLine(line, perWord))
+        .join("\n");
+
+      document.getElementById("outputText").textContent = converted;
+    }
+
+    document.getElementById("inputText").addEventListener("input", updateOutput);
+    document.querySelectorAll('input[name="mode"]').forEach(el =>
+      el.addEventListener("change", updateOutput)
+    );
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      const output = document.getElementById("outputText").textContent;
+      await navigator.clipboard.writeText(output);
+      const btn = document.getElementById("copyBtn");
+      btn.textContent = "Copied!";
+      setTimeout(() => (btn.textContent = "Copy Output"), 1500);
+    });
+
+    // Run once on load for the default sample
+    updateOutput();
+  </script>
+</body>
+</html>
